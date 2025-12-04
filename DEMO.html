@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShipCompareNG - Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50">
+    <div class="min-h-screen">
+        <!-- Header -->
+        <header class="bg-white shadow-sm">
+            <div class="container mx-auto px-4 py-4">
+                <div class="flex items-center gap-2">
+                    <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    <h1 class="text-2xl font-bold text-gray-900">
+                        ShipCompare<span class="text-blue-600">NG</span>
+                    </h1>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="container mx-auto px-4 py-8 max-w-4xl">
+            <!-- Hero -->
+            <div class="text-center mb-8">
+                <h2 class="text-4xl font-bold text-gray-900 mb-4">
+                    Compare Shipping Rates to Nigeria
+                </h2>
+                <p class="text-xl text-gray-600">
+                    Find the cheapest way to ship from US stores to Nigeria
+                </p>
+            </div>
+
+            <!-- Demo Form -->
+            <div class="bg-white rounded-lg shadow-lg p-8 mb-8">
+                <h3 class="text-2xl font-bold mb-4">Try it now</h3>
+                
+                <div class="space-y-4 mb-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Product Weight (lbs)
+                        </label>
+                        <input 
+                            type="number" 
+                            id="weight" 
+                            value="2.5"
+                            step="0.1"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Product Price (USD)
+                        </label>
+                        <input 
+                            type="number" 
+                            id="price" 
+                            value="49.99"
+                            step="0.01"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                        />
+                    </div>
+                </div>
+
+                <button 
+                    onclick="calculateShipping()"
+                    class="w-full bg-blue-600 text-white py-3 px-6 rounded-lg font-semibold hover:bg-blue-700 transition-colors"
+                >
+                    Compare Shipping Rates
+                </button>
+            </div>
+
+            <!-- Results -->
+            <div id="results" class="hidden">
+                <h3 class="text-2xl font-bold mb-4">Shipping Quotes</h3>
+                <div id="quotes" class="space-y-4"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Shipping calculation logic (embedded from backend)
+        const shippingRates = {
+            'Heroshe Pro': { ratePerLb: 6, min: 5, max: 7, features: ['Free US Address', 'Fastest Option'] },
+            'Heroshe': { ratePerLb: 8, min: 10, max: 14, features: ['Free US Address', 'Consolidation'] },
+            'GIG Logistics': { ratePerLb: 4.49, flatRate: 50, minWeight: 11.2, min: 7, max: 10, features: ['Houston Center'] },
+            'Stackry': { ratePerLb: 12, min: 3, max: 7, features: ['45 Days Storage'] },
+            'Shipito': { ratePerLb: 10, min: 2, max: 5, features: ['Multiple Carriers'] }
+        };
+
+        const exchangeRate = 1650; // USD to NGN
+
+        function calculateShipping() {
+            const weight = parseFloat(document.getElementById('weight').value);
+            const price = parseFloat(document.getElementById('price').value);
+
+            if (!weight || !price || weight <= 0 || price <= 0) {
+                alert('Please enter valid weight and price');
+                return;
+            }
+
+            const quotes = [];
+
+            // Calculate for each provider
+            for (const [name, rates] of Object.entries(shippingRates)) {
+                let shippingCost;
+                
+                if (name === 'GIG Logistics' && weight < rates.minWeight) {
+                    shippingCost = rates.flatRate;
+                } else {
+                    shippingCost = weight * rates.ratePerLb;
+                }
+
+                // Calculate customs (50% duty + 7.5% VAT on CIF value)
+                const cifValue = price + shippingCost;
+                const duties = cifValue * 0.50;
+                const vat = cifValue * 0.075;
+                const totalCost = price + shippingCost + duties + vat;
+
+                quotes.push({
+                    name,
+                    shippingCost,
+                    duties,
+                    vat,
+                    totalCost,
+                    deliveryDays: `${rates.min}-${rates.max} days`,
+                    features: rates.features
+                });
+            }
+
+            // Sort by total cost
+            quotes.sort((a, b) => a.totalCost - b.totalCost);
+
+            displayResults(quotes, price);
+        }
+
+        function displayResults(quotes, productPrice) {
+            const resultsDiv = document.getElementById('results');
+            const quotesDiv = document.getElementById('quotes');
+            
+            quotesDiv.innerHTML = '';
+
+            quotes.forEach((quote, index) => {
+                const isRecommended = index === 0;
+                const totalNGN = quote.totalCost * exchangeRate;
+
+                const card = `
+                    <div class="bg-white rounded-lg shadow-md p-6 ${isRecommended ? 'border-2 border-blue-500' : 'border border-gray-200'}">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h4 class="text-lg font-bold">${quote.name}</h4>
+                                    ${isRecommended ? '<span class="px-2 py-1 bg-blue-100 text-blue-700 text-xs font-semibold rounded">CHEAPEST</span>' : ''}
+                                </div>
+                                <p class="text-sm text-gray-500">${quote.deliveryDays}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="text-2xl font-bold text-gray-900">$${quote.totalCost.toFixed(2)}</p>
+                                <p class="text-sm text-gray-500">₦${totalNGN.toLocaleString('en-NG', {maximumFractionDigits: 0})}</p>
+                            </div>
+                        </div>
+
+                        <div class="border-t pt-4 space-y-2 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Product Price</span>
+                                <span class="font-medium">$${productPrice.toFixed(2)}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Shipping Cost</span>
+                                <span class="font-medium">$${quote.shippingCost.toFixed(2)}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">Customs Duties</span>
+                                <span class="font-medium">$${quote.duties.toFixed(2)}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">VAT (7.5%)</span>
+                                <span class="font-medium">$${quote.vat.toFixed(2)}</span>
+                            </div>
+                            <div class="pt-2 border-t flex justify-between font-semibold">
+                                <span>Total</span>
+                                <span>$${quote.totalCost.toFixed(2)}</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-4">
+                            <p class="text-xs text-gray-500 mb-2">Features:</p>
+                            <div class="flex flex-wrap gap-2">
+                                ${quote.features.map(f => `<span class="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">${f}</span>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                quotesDiv.innerHTML += card;
+            });
+
+            resultsDiv.classList.remove('hidden');
+            resultsDiv.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Calculate on page load
+        calculateShipping();
+    </script>
+</body>
+</html>
